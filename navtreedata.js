@@ -70,8 +70,8 @@ var NAVTREE =
     [ "Example (C++)", "index.html#autotoc_md39", null ],
     [ "Building with cmake (Linux and macOS, Visual Studio or OpenHarmony users should see below)", "index.html#autotoc_md40", null ],
     [ "Building (Visual Studio under Windows)", "index.html#autotoc_md41", [
-      [ "Usage (Using <tt>conan</tt>)", "index.html#autotoc_md42", null ],
-      [ "Usage (Using <tt>vcpkg</tt> on Windows, Linux and macOS)", "index.html#autotoc_md43", null ]
+      [ "Usage (Using <span class=\"tt\">conan</span>)", "index.html#autotoc_md42", null ],
+      [ "Usage (Using <span class=\"tt\">vcpkg</span> on Windows, Linux and macOS)", "index.html#autotoc_md43", null ]
     ] ],
     [ "Building (OpenHarmony)", "index.html#autotoc_md44", null ],
     [ "SIMD-related throttling", "index.html#autotoc_md45", null ],
@@ -86,12 +86,13 @@ var NAVTREE =
       [ "Rust", "index.html#autotoc_md54", null ],
       [ "D", "index.html#autotoc_md55", null ],
       [ "Redis Module", "index.html#autotoc_md56", null ],
-      [ "Zig", "index.html#autotoc_md57", null ]
+      [ "Zig", "index.html#autotoc_md57", null ],
+      [ "R", "index.html#autotoc_md58", null ]
     ] ],
-    [ "Mailing list/discussion group", "index.html#autotoc_md58", null ],
-    [ "Contributing", "index.html#autotoc_md59", null ],
-    [ "Stars", "index.html#autotoc_md60", null ],
-    [ "References about Roaring", "index.html#autotoc_md61", null ],
+    [ "Mailing list/discussion group", "index.html#autotoc_md59", null ],
+    [ "Contributing", "index.html#autotoc_md60", null ],
+    [ "Stars", "index.html#autotoc_md61", null ],
+    [ "References about Roaring", "index.html#autotoc_md62", null ],
     [ "Classes", "annotated.html", [
       [ "Class List", "annotated.html", "annotated_dup" ],
       [ "Class Index", "classes.html", null ],
@@ -115,8 +116,9 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "annotated.html",
-"df/dce/structroaring64__bulk__context__s.html"
+"dc/d56/roaring_8h.html#af51452ca175a60a1f5cc0255a529cb7b"
 ];
 
-var SYNCONMSG = 'click to disable panel synchronisation';
-var SYNCOFFMSG = 'click to enable panel synchronisation';
+var SYNCONMSG = 'click to disable panel synchronization';
+var SYNCOFFMSG = 'click to enable panel synchronization';
+var LISTOFALLMEMBERS = 'List of all members';
