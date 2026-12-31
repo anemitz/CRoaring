@@ -7,7 +7,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <roaring/bitset_util.h>
 #include <roaring/containers/array.h>
+#include <roaring/containers/mixed_andnot.h>
+#include <roaring/containers/mixed_intersection.h>
 #include <roaring/memory.h>
 
 #if CROARING_IS_X64
@@ -218,6 +221,44 @@ void array_container_union(const array_container_t *array_1,
         array_1->array, card_1, array_2->array, card_2, out->array);
 }
 
+#if CROARING_IS_ARM64
+// A scalar merge has unpredictable branches when the two arrays interleave.
+// Keep it for small or skewed inputs, contiguous ranges and likely duplicates.
+// A matching first, middle or last value can indicate a long common run.
+// Sample the middle half of each array to avoid building a bitset for inputs
+// with little overlap in their value ranges.
+CROARING_ALLOW_UNALIGNED
+static bool use_bitset_filter(const array_container_t *a,
+                              const array_container_t *b) {
+    const int32_t n = a->cardinality, m = b->cardinality;
+    if (n < 128 || m < 128 || n > 4 * m || m > 4 * n) return false;
+    const uint16_t *x = a->array, *y = b->array;
+    if (x[n - 1] - x[0] == n - 1 || y[m - 1] - y[0] == m - 1 || x[0] == y[0] ||
+        x[n / 2] == y[m / 2] || x[n - 1] == y[m - 1]) {
+        return false;
+    }
+    return y[m / 4] < x[n / 2] && x[n / 2] < y[3 * m / 4] &&
+           x[n / 4] < y[m / 2] && y[m / 2] < x[3 * n / 4];
+}
+
+// The mixed operations accept the left array as output. Only the temporary
+// right-hand bitset needs storage (8 KiB), and neither operation retains it.
+static void filter_array_inplace(array_container_t *left,
+                                 const array_container_t *right,
+                                 bool subtract) {
+    uint64_t words[BITSET_CONTAINER_SIZE_IN_WORDS] = {0};
+    bitset_set_list(words, right->array, right->cardinality);
+    bitset_container_t bits;
+    bits.words = words;
+    bits.cardinality = right->cardinality;
+    if (subtract) {
+        array_bitset_container_iandnot(left, &bits);
+    } else {
+        array_bitset_container_intersection(left, &bits, left);
+    }
+}
+#endif
+
 /* Computes the  difference of array1 and array2 and write the result
  * to array out.
  * Array out does not need to be distinct from array_1
@@ -227,6 +268,12 @@ void array_container_andnot(const array_container_t *array_1,
                             array_container_t *out) {
     if (out->capacity < array_1->cardinality)
         array_container_grow(out, array_1->cardinality, false);
+#if CROARING_IS_ARM64
+    if (out == array_1 && use_bitset_filter(array_1, array_2)) {
+        filter_array_inplace(out, array_2, true);
+        return;
+    }
+#endif
 #if CROARING_IS_X64
     if (out == array_1 && out != array_2 &&
         (croaring_hardware_support() & ROARING_SUPPORTS_AVX2)) {
@@ -446,6 +493,12 @@ bool array_container_intersect(const array_container_t *array1,
  * */
 void array_container_intersection_inplace(array_container_t *src_1,
                                           const array_container_t *src_2) {
+#if CROARING_IS_ARM64
+    if (use_bitset_filter(src_1, src_2)) {
+        filter_array_inplace(src_1, src_2, false);
+        return;
+    }
+#endif
     int32_t card_1 = src_1->cardinality, card_2 = src_2->cardinality;
     const int threshold = 64;  // subject to tuning
     if (card_1 * threshold < card_2) {

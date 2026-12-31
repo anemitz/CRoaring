@@ -73,6 +73,28 @@ void BinaryOp(benchmark::State &state) {
     }
 }
 
+// Restore the left input on every iteration so the next operation sees the
+// same cardinality. Cycle through independent pairs as in BinaryOp.
+template <void (*op)(roaring_bitmap_t *, const roaring_bitmap_t *)>
+void FilterInplace(benchmark::State &state) {
+    Pairs pairs((size_t)state.range(0), (size_t)state.range(1), false);
+    roaring_bitmap_t *out = roaring_bitmap_create();
+    size_t p = 0;
+    for (auto _ : state) {
+        if (!roaring_bitmap_overwrite(out, pairs.large[p])) std::abort();
+        op(out, pairs.small[p]);
+        benchmark::DoNotOptimize(out);
+        p = (p + 1) % kPairs;
+    }
+    roaring_bitmap_free(out);
+}
+
+void FilterSizes(benchmark::internal::Benchmark *b) {
+    for (int64_t n : {64, 128, 256, 1024, 4096}) b->Args({n, n});
+    b->Args({128, 4096});
+    b->Args({1024, 4096});
+}
+
 // large |= small, with small a subset of large: the scenario of issue 912,
 // where many small bitmaps are merged one at a time into a larger one.
 void OrInplace(benchmark::State &state) {
@@ -167,6 +189,12 @@ BENCHMARK(BinaryOp<roaring_bitmap_andnot, true>)
     ->Apply(Sizes);
 BENCHMARK(BinaryOp<roaring_bitmap_xor, true>)->Name("Xor")->Apply(Sizes);
 BENCHMARK(BinaryOp<roaring_bitmap_and, true>)->Name("And")->Apply(Sizes);
+BENCHMARK(FilterInplace<roaring_bitmap_and_inplace>)
+    ->Name("AndInplace")
+    ->Apply(FilterSizes);
+BENCHMARK(FilterInplace<roaring_bitmap_andnot_inplace>)
+    ->Name("AndnotInplace")
+    ->Apply(FilterSizes);
 BENCHMARK(IntersectNoMatch)->Apply(IntersectSizes);
 
 BENCHMARK_MAIN();

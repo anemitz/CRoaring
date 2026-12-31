@@ -693,6 +693,45 @@ DEFINE_TEST(andnot_inplace_test) {
     }
 }
 
+// Exercise both sides of the size and ratio cutoffs with no spare capacity.
+// Include the last bit of the last word and matches across word boundaries.
+DEFINE_TEST(interleaved_inplace_test) {
+    const int sizes[][2] = {{127, 128}, {128, 128}, {128, 512},  {128, 513},
+                            {512, 128}, {513, 128}, {4096, 4096}};
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        int n = sizes[i][0], m = sizes[i][1];
+        array_container_t* a = array_container_create_given_capacity(n);
+        array_container_t* b = array_container_create_given_capacity(m);
+        for (int j = 0; j < n; j++) {
+            array_container_append(a, (uint16_t)((j + 1) * 65536 / n - 1));
+        }
+        for (int j = 0; j < m; j++) {
+            int end = (j + 1) * 65536 / m - 1;
+            if (j % 2 == 0 || j == m - 1) end--;
+            array_container_append(b, (uint16_t)end);
+        }
+        array_container_t* diff = array_container_clone(a);
+        array_container_andnot(diff, b, diff);
+        array_container_intersection_inplace(a, b);
+        int kept = 0, removed = 0;
+        for (int j = 0; j < n; j++) {
+            uint16_t value = (uint16_t)((j + 1) * 65536 / n - 1);
+            if (array_container_contains(b, value)) {
+                assert_true(kept < a->cardinality);
+                assert_int_equal(a->array[kept++], value);
+            } else {
+                assert_true(removed < diff->cardinality);
+                assert_int_equal(diff->array[removed++], value);
+            }
+        }
+        assert_int_equal(a->cardinality, kept);
+        assert_int_equal(diff->cardinality, removed);
+        array_container_free(diff);
+        array_container_free(b);
+        array_container_free(a);
+    }
+}
+
 int main() {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(mini_fuzz_array_container_intersection_inplace),
@@ -703,6 +742,7 @@ int main() {
         cmocka_unit_test(and_or_test),
         cmocka_unit_test(intersection_exact_capacity_test),
         cmocka_unit_test(andnot_inplace_test),
+        cmocka_unit_test(interleaved_inplace_test),
         cmocka_unit_test(to_uint32_array_test),
         cmocka_unit_test(to_uint32_array_small_test),
         cmocka_unit_test(select_test),
